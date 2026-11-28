@@ -172,24 +172,24 @@
     const sys = Number(systolic);
     const dia = Number(diastolic);
     if (!Number.isFinite(sys) || !Number.isFinite(dia) || sys <= 0 || dia <= 0) {
-      return { label: '—', badgeClass: 'bg-slate-100 text-slate-600' };
+      return { label: '—', detail: '', badgeClass: 'bg-slate-100 text-slate-600' };
     }
     if (sys > 180 || dia > 120) {
-      return { label: 'Severe High', badgeClass: 'bg-red-100 text-red-800 border border-red-200' };
+      return { label: 'Severe High', detail: '>180 or >120 mm Hg', badgeClass: 'bg-red-100 text-red-800 border border-red-200' };
     }
     if (sys >= 140 || dia >= 90) {
-      return { label: 'High (Stage 2)', badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200' };
+      return { label: 'High (Stage 2)', detail: '≥140 or ≥90 mm Hg', badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200' };
     }
     if ((sys >= 130 && sys <= 139) || (dia >= 80 && dia <= 89)) {
-      return { label: 'High (Stage 1)', badgeClass: 'bg-orange-100 text-orange-800 border border-orange-200' };
-    }
-    if (sys >= 120 && sys <= 129 && dia < 80) {
-      return { label: 'Elevated', badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200' };
+      return { label: 'High (Stage 1)', detail: '130–139 or 80–89 mm Hg', badgeClass: 'bg-orange-100 text-orange-800 border border-orange-200' };
     }
     if (sys < 90 || dia < 60) {
-      return { label: 'Low', badgeClass: 'bg-sky-100 text-sky-800 border border-sky-200' };
+      return { label: 'Low (Hypotension)', detail: 'Below 90/60 mm Hg', badgeClass: 'bg-sky-100 text-sky-800 border border-sky-200' };
     }
-    return { label: 'Normal', badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200' };
+    if (sys >= 120 && sys <= 129 && dia < 80) {
+      return { label: 'Elevated', detail: '120–129 / <80 mm Hg', badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200' };
+    }
+    return { label: 'Normal', detail: '90–119 / 60–79 mm Hg', badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200' };
   }
 
   function classifySugar(mgDlValue, context) {
@@ -240,10 +240,14 @@
         if (maxDate && r.date > maxDate) return false;
         if (query) {
           const member = getMemberById(r.memberId);
+          const catLabel = r.type === 'bp'
+            ? classifyBP(r.systolic, r.diastolic).label
+            : classifySugar(r.sugarValue, r.sugarContext).label;
           const haystack = [
             member ? member.name : '',
             r.notes || '',
             r.date,
+            catLabel,
             r.type === 'bp' ? `${r.systolic}/${r.diastolic} bp blood pressure` : `${r.sugarValue} sugar glucose ${SUGAR_CONTEXT_LABELS[r.sugarContext] || ''}`
           ].join(' ').toLowerCase();
           if (!haystack.includes(query)) return false;
@@ -1129,7 +1133,7 @@
           },
           scales: {
             y: {
-              suggestedMin: 60,
+              suggestedMin: 45,
               suggestedMax: 160,
               grid: { color: '#f1f5f9' },
               ticks: { font: { size: 11 } }
@@ -1248,6 +1252,7 @@
             <div class="mt-1 flex flex-wrap items-center gap-2">
               <div>${valueHtml}</div>
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${cat.badgeClass}">${cat.label}</span>
+              ${isBP && cat.detail ? `<span class="text-[11px] text-slate-400">(${escapeHtml(cat.detail)})</span>` : ''}
             </div>
             ${r.notes ? `<p class="mt-1 text-xs text-slate-500 break-words">${escapeHtml(r.notes)}</p>` : ''}
           </div>
